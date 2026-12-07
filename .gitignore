@@ -1,0 +1,8 @@
+node_modules/
+.env
+docker/.env
+docker/fiber-client/
+docker/fiber-merchant/
+*.log
+.DS_Store
+Thumbs.db

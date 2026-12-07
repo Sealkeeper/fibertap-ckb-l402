@@ -1,0 +1,34 @@
+services:
+  fnn-client:
+    image: nervos/fiber:v0.10.1
+    container_name: fibertap-fnn-client
+    restart: unless-stopped
+    environment:
+      FIBER_SECRET_KEY_PASSWORD: ${FIBER_CLIENT_PASSWORD:-fibertap-client-dev-pass}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ./fiber-client:/fiber
+    ports:
+      - "127.0.0.1:8227:8227"
+      - "8228:8228"
+    networks:
+      - fibertap-net
+
+  fnn-merchant:
+    image: nervos/fiber:v0.10.1
+    container_name: fibertap-fnn-merchant
+    restart: unless-stopped
+    environment:
+      FIBER_SECRET_KEY_PASSWORD: ${FIBER_MERCHANT_PASSWORD:-fibertap-merchant-dev-pass}
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      - ./fiber-merchant:/fiber
+    ports:
+      - "127.0.0.1:8229:8227"
+      - "8230:8228"
+    networks:
+      - fibertap-net
+
+networks:
+  fibertap-net:
+    driver: bridge

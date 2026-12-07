@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FiberTap — Pay-Per-Prompt Micro-Tool &amp; Creator Paywall Studio on Nervos Fiber</title>
+  <meta name="description" content="Zero-subscription HTTP-402 / L402 micro-payment gateway and creator paywall studio powered by Nervos CKB Fiber Network (v0.10.1)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Cpath d='M36 10L16 36h14l-2 18 20-26H34l2-18z' fill='%2310b981'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24" fill="none">
+            <rect width="32" height="32" rx="8" fill="#10b981" fill-opacity="0.14" stroke="#10b981" stroke-width="1.5"/>
+            <path d="M18 6L9 18h7l-1 8 9-12h-7l1-8z" fill="#10b981"/>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <div class="brand-title-row">
+            <h1>FiberTap</h1>
+            <span class="badge badge-protocol">L402 · Fiber v0.10.1</span>
+          </div>
+          <p class="brand-subtitle">Pay-Per-Prompt Micro-Tool &amp; Creator Paywall Studio on Nervos CKB</p>
+        </div>
+      </div>
+
+      <div class="gateway-controls">
+        <div class="gateway-input-group">
+          <label for="gateway-url-input" class="sr-only">Local L402 Gateway URL</label>
+          <input id="gateway-url-input" type="text" value="http://127.0.0.1:8787" spellcheck="false" />
+          <button id="btn-reconnect" type="button" class="btn btn-secondary">检测连接</button>
+        </div>
+        <div id="mode-pill" class="mode-pill mode-offline" role="status">
+          <span class="dot"></span>
+          <span id="mode-pill-text">检测中...</span>
+        </div>
+      </div>
+    </header>
+
+    <section id="honesty-banner" class="honesty-banner" aria-live="polite">
+      <div class="honesty-icon">ℹ</div>
+      <div id="honesty-banner-text" class="honesty-text">
+        正在探测本地 FiberTap L402 网关 (<code>http://127.0.0.1:8787</code>)...
+      </div>
+    </section>
+
+    <section class="telemetry-strip" aria-label="Fiber Channel Telemetry">
+      <div class="telemetry-card">
+        <span class="telemetry-label">运行模式 (Execution Mode)</span>
+        <strong id="tel-mode" class="telemetry-value mono">DETECTING</strong>
+      </div>
+      <div class="telemetry-card">
+        <span class="telemetry-label">Client 通道余额 (Local)</span>
+        <strong id="tel-local-bal" class="telemetry-value mono">1,000.0000 CKB</strong>
+      </div>
+      <div class="telemetry-card">
+        <span class="telemetry-label">Merchant 累计收款 (Remote)</span>
+        <strong id="tel-remote-bal" class="telemetry-value mono">0.0000 CKB</strong>
+      </div>
+      <div class="telemetry-card">
+        <span class="telemetry-label">已防重放结算笔数 (Settled)</span>
+        <strong id="tel-settled" class="telemetry-value mono">0</strong>
+      </div>
+    </section>
+
+    <nav class="tab-bar" role="tablist" aria-label="FiberTap Workspace">
+      <button type="button" class="tab-btn active" data-tab="studio" role="tab" aria-selected="true">
+        1. Micro-Tool Pay-Per-Use Studio
+      </button>
+      <button type="button" class="tab-btn" data-tab="builder" role="tab" aria-selected="false">
+        2. Creator 30s Paywall Builder
+      </button>
+      <button type="button" class="tab-btn" data-tab="economics" role="tab" aria-selected="false">
+        3. SEA Unit Economics &amp; Architecture
+      </button>
+    </nav>
+
+    <main class="main-content">
+      <!-- TAB 1: MICRO-TOOL STUDIO -->
+      <section id="tab-studio" class="tab-panel active" role="tabpanel">
+        <div class="studio-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>选择按次付费微工具 (0.02–0.05 CKB / 次)</h2>
+              <span class="muted-tag">零信用卡 · 零月费订阅</span>
+            </div>
+
+            <div id="tool-cards" class="tool-list"></div>
+
+            <div class="input-section">
+              <div class="input-header">
+                <label for="tool-payload-input">请求载荷 (JSON Payload)</label>
+                <button id="btn-reset-sample" type="button" class="btn btn-ghost">恢复示例数据</button>
+              </div>
+              <textarea id="tool-payload-input" rows="8" spellcheck="false"></textarea>
+            </div>
+
+            <div class="action-bar">
+              <button id="btn-run-autopay" type="button" class="btn btn-primary">
+                ⚡ 一键执行 L402 支付并调用工具
+              </button>
+              <button id="btn-step-challenge" type="button" class="btn btn-secondary">
+                分步调试：Step 1 请求 402 发票
+              </button>
+              <button id="btn-step-pay" type="button" class="btn btn-secondary" disabled>
+                Step 2 支付 fibt1 发票
+              </button>
+              <button id="btn-step-verify" type="button" class="btn btn-secondary" disabled>
+                Step 3 带凭证放行结果
+              </button>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>L402 实时协议时序与工具回执</h2>
+              <button id="btn-test-replay" type="button" class="btn btn-ghost" disabled>
+                测试防重放双花拦截
+              </button>
+            </div>
+
+            <ol class="timeline" id="protocol-timeline">
+              <li class="timeline-step" data-step="1">
+                <div class="step-badge">1</div>
+                <div class="step-body">
+                  <div class="step-title-row">
+                    <strong>HTTP 402 Challenge + <code>fibt1</code> Invoice</strong>
+                    <span id="step1-status" class="step-pill">待触发</span>
+                  </div>
+                  <pre id="step1-detail" class="code-box compact">点击左侧运行按钮发起未认证请求，网关将签发 HMAC Macaroon 与 fibt1 发票。</pre>
+                </div>
+              </li>
+              <li class="timeline-step" data-step="2">
+                <div class="step-badge">2</div>
+                <div class="step-body">
+                  <div class="step-title-row">
+                    <strong>Fiber Channel Pay &amp; Preimage Reveal</strong>
+                    <span id="step2-status" class="step-pill">待触发</span>
+                  </div>
+                  <pre id="step2-detail" class="code-box compact">Client 节点经支付通道毫秒级结算并获得 32-byte preimage。</pre>
+                </div>
+              </li>
+              <li class="timeline-step" data-step="3">
+                <div class="step-badge">3</div>
+                <div class="step-body">
+                  <div class="step-title-row">
+                    <strong>L402 Verification + Tool Result (200 OK)</strong>
+                    <span id="step3-status" class="step-pill">待触发</span>
+                  </div>
+                  <pre id="step3-detail" class="code-box compact">校验 HMAC Macaroon + sha256(preimage) === payment_hash + 一次性防重放表后返回结果。</pre>
+                </div>
+              </li>
+            </ol>
+
+            <div class="result-box">
+              <div class="result-header">
+                <h3>结构化执行结果 (Tool Output)</h3>
+                <span id="result-meta" class="mono muted-tag">等待调用</span>
+              </div>
+              <pre id="tool-result-output" class="code-box output-scroll">{ "hint": "选择任意微工具并点击执行，此处将展示实测审计/翻译/Paywall 输出。" }</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: CREATOR 30S PAYWALL BUILDER -->
+      <section id="tab-builder" class="tab-panel" role="tabpanel">
+        <div class="studio-grid">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>Creator 30s Paywall Builder</h2>
+              <span class="muted-tag">30 秒为 API / Prompt 加上亚美分收费</span>
+            </div>
+
+            <form id="builder-form" class="builder-form">
+              <div class="form-row">
+                <label for="b-tool-name">产品 / 工具名称</label>
+                <input id="b-tool-name" type="text" value="Jakarta Tax &amp; PPN 12% Calculator" />
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label for="b-service-slug">Caveat Service ID</label>
+                  <input id="b-service-slug" type="text" value="jakarta_ppn_calc" />
+                </div>
+                <div>
+                  <label for="b-price-ckb">单次定价 (CKB)</label>
+                  <input id="b-price-ckb" type="number" step="0.01" min="0.01" value="0.03" />
+                </div>
+              </div>
+              <div class="form-row two-col">
+                <div>
+                  <label for="b-method">上游 HTTP Method</label>
+                  <select id="b-method">
+                    <option value="POST" selected>POST</option>
+                    <option value="GET">GET</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="b-ttl">Macaroon 有效期 (秒)</label>
+                  <input id="b-ttl" type="number" min="30" max="3600" value="300" />
+                </div>
+              </div>
+              <div class="form-row">
+                <label for="b-upstream-url">上游 API / Prompt Endpoint</label>
+                <input id="b-upstream-url" type="text" value="https://api.creator-studio.id/v1/ppn-audit" />
+              </div>
+              <div class="form-row">
+                <label for="b-currency">Fiber Invoice 网络货币标识</label>
+                <select id="b-currency">
+                  <option value="Fibt" selected>Fibt (Pudge Testnet)</option>
+                  <option value="Fibb">Fibb (CKB Mainnet)</option>
+                  <option value="Fibd">Fibd (Local Devnet)</option>
+                </select>
+              </div>
+            </form>
+
+            <div class="builder-kpis">
+              <div class="kpi-mini">
+                <span>单次 Shannons</span>
+                <strong id="b-shannons" class="mono">3,000,000</strong>
+              </div>
+              <div class="kpi-mini">
+                <span>16 进制 RPC 金额</span>
+                <strong id="b-hex" class="mono">0x2dc6c0</strong>
+              </div>
+              <div class="kpi-mini">
+                <span>Stripe 同金额损耗</span>
+                <strong class="mono text-danger">100% 亏损</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>即时生成 L402 Middleware 与配置</h2>
+              <div class="copy-actions">
+                <button id="btn-copy-code" type="button" class="btn btn-secondary">复制中间件代码</button>
+                <button id="btn-copy-config" type="button" class="btn btn-ghost">复制 JSON 配置</button>
+              </div>
+            </div>
+            <div class="code-stack">
+              <div>
+                <div class="code-label">1. Node.js 22 L402 Paywall Middleware (<code>paywall.mjs</code>)</div>
+                <pre id="builder-code-output" class="code-box code-tall"></pre>
+              </div>
+              <div>
+                <div class="code-label">2. <code>fibertap.paywall.json</code></div>
+                <pre id="builder-config-output" class="code-box compact"></pre>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: SEA UNIT ECONOMICS & ARCHITECTURE -->
+      <section id="tab-economics" class="tab-panel" role="tabpanel">
+        <div class="econ-layout">
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>SEA Unit Economics：为什么亚美分微支付必须用 Fiber？</h2>
+              <span class="muted-tag">面向东南亚无信用卡开发者 &amp; 独立 API 创作者</span>
+            </div>
+
+            <div class="preset-bar">
+              <span class="preset-label">快捷客单价：</span>
+              <button type="button" class="btn btn-ghost preset-btn" data-usd="0.005">$0.005</button>
+              <button type="button" class="btn btn-ghost preset-btn" data-usd="0.02">$0.02</button>
+              <button type="button" class="btn btn-ghost preset-btn active-preset" data-usd="0.05">$0.05</button>
+              <button type="button" class="btn btn-ghost preset-btn" data-usd="0.25">$0.25</button>
+              <button type="button" class="btn btn-ghost preset-btn" data-usd="1.00">$1.00</button>
+            </div>
+
+            <div class="sliders-row">
+              <div class="slider-group">
+                <label for="econ-ticket">单次调用金额 (USD): <strong id="econ-ticket-label" class="mono">$0.050</strong></label>
+                <input id="econ-ticket" type="range" min="0.005" max="1.00" step="0.005" value="0.05" />
+              </div>
+              <div class="slider-group">
+                <label for="econ-volume">创作者月调用量 (Calls/mo): <strong id="econ-volume-label" class="mono">20,000</strong></label>
+                <input id="econ-volume" type="range" min="1000" max="100000" step="1000" value="20000" />
+              </div>
+            </div>
+
+            <div id="econ-chart" class="econ-chart"></div>
+            <div id="econ-summary-grid" class="econ-summary-grid"></div>
+          </div>
+
+          <div class="panel-card">
+            <div class="panel-header">
+              <h2>真实运行 vs 模拟沙盒诚实披露 (Real vs. Simulated)</h2>
+              <span class="badge badge-honest">合规透明</span>
+            </div>
+
+            <div class="disclosure-table-wrap">
+              <table class="disclosure-table">
+                <thead>
+                  <tr>
+                    <th>模块</th>
+                    <th>状态标识</th>
+                    <th>技术实现与说明</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td><strong>Nervos Fiber JSON-RPC 2.0</strong></td>
+                    <td><span class="pill-real">REAL CODE</span></td>
+                    <td><code>server/src/fiber_rpc.mjs</code> 严格遵循 <code>nervos/fiber:v0.10.1</code>（统一使用 <code>pubkey</code>、shannons hex、<code>new_invoice</code> / <code>send_payment</code> / <code>get_invoice</code> / <code>list_channels</code>）。</td>
+                  </tr>
+                  <tr>
+                    <td><strong>L402 Macaroon + 防重放</strong></td>
+                    <td><span class="pill-real">REAL CRYPTO</span></td>
+                    <td><code>server/src/l402.mjs</code> 使用 Node 原生 <code>crypto</code> 执行 HMAC-SHA256 恒定时间验签、Caveat 校验、<code>sha256(preimage) === payment_hash</code> 核验与一次性防双花花费表。</td>
+                  </tr>
+                  <tr>
+                    <td><strong>4 大东南亚/创作者微工具</strong></td>
+                    <td><span class="pill-real">REAL ENGINE</span></td>
+                    <td><code>server/src/tools.mjs</code> 真实执行 CSV 财税审计、东南亚跨境条款/术语校验、Prompt 安全与定价审计、API Paywall 配置生成。</td>
+                  </tr>
+                  <tr>
+                    <td><strong>通道结算回退沙盒</strong></td>
+                    <td><span class="pill-sim">SANDBOX FALLBACK</span></td>
+                    <td>当未连接本地 Docker <code>fnn</code> 节点时，后端标记 <code>DEMO_SANDBOX_CHANNEL</code>、纯静态离线页标记 <code>OFFLINE_BROWSER_SANDBOX</code>，使用真实 SHA-256 <code>(payment_hash, preimage)</code> 模拟通道流动性，绝不伪造链上交易。</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>FiberTap · Nervos CKB Fiber Network Hackathon (v0.10.1 Pudge Testnet Ready)</span>
+      <span class="mono">Zero External Runtime Deps · L402 HTTP-402 Protocol</span>
+    </footer>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
