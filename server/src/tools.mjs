@@ -103,6 +103,12 @@ function toNum(val) {
   return Number.isFinite(n) ? n : 0;
 }
 
+export function formatUsd(val, decimals = 4) {
+  const n = Number(val);
+  if (!Number.isFinite(n)) return '$0.00';
+  return n < 0 ? `-$${Math.abs(n).toFixed(decimals)}` : `$${n.toFixed(decimals)}`;
+}
+
 export function runInvoiceCsvAuditor(input = {}) {
   const rawCsv = String(input.csv || MICRO_TOOLS.invoice_csv_auditor.sample_input.csv).trim();
   const lines = rawCsv.split(/\r?\n/).filter((l) => l.trim().length > 0);
@@ -283,9 +289,11 @@ export function runCreatorPromptGuard(input = {}) {
   const promptTemplate = String(
     input.prompt_template || MICRO_TOOLS.creator_prompt_guard.sample_input.prompt_template,
   );
-  const upstreamCostUsd = Math.max(0.0001, Number(input.upstream_cost_usd ?? 0.004));
-  const targetMarginPct = Math.min(95, Math.max(10, Number(input.target_margin_pct ?? 80)));
-  const ckbUsdPrice = Math.max(0.001, Number(input.ckb_usd_price ?? 0.01));
+  const upstreamCostUsd = Math.max(0.0001, Number.isFinite(Number(input.upstream_cost_usd)) ? Number(input.upstream_cost_usd) : 0.004);
+  const rawMargin = Number(input.target_margin_pct ?? 80);
+  const targetMarginPct = Math.min(95, Math.max(10, Number.isFinite(rawMargin) ? rawMargin : 80));
+  const rawCkbUsd = Number(input.ckb_usd_price ?? 0.01);
+  const ckbUsdPrice = Math.max(0.001, Number.isFinite(rawCkbUsd) ? rawCkbUsd : 0.01);
 
   const findings = [];
   if (/sk-[a-zA-Z0-9]{16,}|ghp_[a-zA-Z0-9]{20,}|AKIA[0-9A-Z]{16}/.test(promptTemplate)) {
@@ -301,21 +309,21 @@ export function runCreatorPromptGuard(input = {}) {
   const requiredRetailUsd = upstreamCostUsd / (1 - targetMarginPct / 100);
   const recommendedCkb = Number(Math.max(0.01, requiredRetailUsd / ckbUsdPrice).toFixed(4));
 
-  // Stripe ($0.30 + 2.9%) vs Fiber (~0% fee)
+  // Stripe ($0.30 + 2.9%) vs Fiber (~0.05% channel routing reserve)
   const stripeFeeUsd = Number((0.30 + requiredRetailUsd * 0.029).toFixed(4));
   const stripeNetUsd = Number((requiredRetailUsd - stripeFeeUsd).toFixed(4));
   const stripeRetentionPct = Number(Math.max(0, (stripeNetUsd / requiredRetailUsd) * 100).toFixed(2));
-  const fiberNetUsd = Number(requiredRetailUsd.toFixed(4));
   const fiberRetentionPct = 99.95;
+  const fiberNetUsd = Number((requiredRetailUsd * (fiberRetentionPct / 100)).toFixed(4));
 
   const securityScore = Math.max(20, 100 - findings.reduce((acc, f) => acc + (f.severity === 'CRITICAL' ? 50 : f.severity === 'MEDIUM' ? 20 : 10), 0));
 
   const markdown = [
     `### Creator Prompt & Paywall Audit: ${toolName}`,
     `- **Security Score**: **${securityScore}/100** (${findings.length} finding(s))`,
-    `- **Recommended L402 Price**: **${recommendedCkb} CKB** (\`$${requiredRetailUsd.toFixed(4)}\` @ \$${ckbUsdPrice}/CKB, target ${targetMarginPct}% margin)`,
-    `- **Stripe Retention on \`$${requiredRetailUsd.toFixed(4)}\`**: **${stripeRetentionPct}%** (Fee \`$${stripeFeeUsd}\`, Net \`$${stripeNetUsd}\`)`,
-    `- **Nervos Fiber Retention**: **${fiberRetentionPct}%** (Zero base fee, channel instant settle)`,
+    `- **Recommended L402 Price**: **${recommendedCkb} CKB** (\`${formatUsd(requiredRetailUsd, 4)}\` @ ${formatUsd(ckbUsdPrice, 4)}/CKB, target ${targetMarginPct}% margin)`,
+    `- **Stripe Retention on \`${formatUsd(requiredRetailUsd, 4)}\`**: **${stripeRetentionPct}%** (Fee \`${formatUsd(stripeFeeUsd, 4)}\`, Net \`${formatUsd(stripeNetUsd, 4)}\`)`,
+    `- **Nervos Fiber Retention**: **${fiberRetentionPct}%** (Net \`${formatUsd(fiberNetUsd, 4)}\`, zero base fee, channel instant settle)`,
     ...findings.map((f) => `  - [${f.severity}] ${f.code}: ${f.message}`),
   ].join('\n');
 
@@ -342,7 +350,8 @@ export function runCreatorPromptGuard(input = {}) {
 export function runApiPaywallProxy(input = {}) {
   const upstreamUrl = String(input.upstream_url || MICRO_TOOLS.api_paywall_proxy.sample_input.upstream_url).trim();
   const method = String(input.method || 'POST').toUpperCase();
-  const priceCkb = Number(input.price_ckb ?? 0.05);
+  const rawPrice = Number(input.price_ckb ?? 0.05);
+  const priceCkb = Number.isFinite(rawPrice) && rawPrice > 0 ? Math.min(100000, Math.max(0.001, rawPrice)) : 0.05;
   const samplePayload = input.sample_payload ?? MICRO_TOOLS.api_paywall_proxy.sample_input.sample_payload;
 
   const paywallConfig = {
@@ -361,6 +370,7 @@ export function runApiPaywallProxy(input = {}) {
     caveats: ['service', 'price_ckb', 'anti_replay_once'],
   };
 
+  const safeUpstreamLiteral = JSON.stringify(upstreamUrl);
   const middlewareSnippet = [
     `import { L402Service } from './l402.mjs';`,
     `const l402 = new L402Service({ rootSecret: process.env.L402_ROOT_SECRET });`,
@@ -368,13 +378,13 @@ export function runApiPaywallProxy(input = {}) {
     `export async function paywallHandler(req, res, fiberClient) {`,
     `  const auth = req.headers.authorization;`,
     `  if (!auth) {`,
-    `    const inv = await fiberClient.createInvoice({ amountCkb: ${priceCkb}, description: '${upstreamUrl}' });`,
+    `    const inv = await fiberClient.createInvoice({ amountCkb: ${priceCkb}, description: ${safeUpstreamLiteral} });`,
     `    const mac = l402.mintMacaroon({ paymentHash: inv.payment_hash, service: 'upstream_proxy', priceCkb: ${priceCkb} });`,
     `    res.writeHead(402, { 'WWW-Authenticate': l402.buildChallengeHeader({ macaroon: mac, invoice: inv.invoice_address }) });`,
     `    return res.end(JSON.stringify({ invoice: inv.invoice_address, macaroon: mac }));`,
     `  }`,
     `  const check = l402.verifyAndConsume(auth, { service: 'upstream_proxy', priceCkb: ${priceCkb} });`,
-    `  if (!check.ok) { res.writeHead(401); return res.end(JSON.stringify(check)); }`,
+    `  if (!check.ok) { res.writeHead(check.code === 'replay_detected' ? 409 : 401); return res.end(JSON.stringify(check)); }`,
     `  // Forward verified request to ${method} ${upstreamUrl}`,
     `}`,
   ].join('\n');

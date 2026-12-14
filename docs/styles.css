@@ -135,6 +135,19 @@ code {
   border: 1px solid #22d3ee55;
 }
 
+.badge-chain {
+  background: #38bdf81c;
+  color: #38bdf8;
+  border: 1px solid #38bdf855;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
 .gateway-controls {
   display: flex;
   flex-wrap: wrap;
@@ -241,11 +254,64 @@ code {
 }
 
 /* Telemetry Strip */
-.telemetry-strip {
-  margin-top: 0.9rem;
+.telemetry-strip,
+.ckb-telemetry-strip {
+  margin-top: 0.75rem;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 0.75rem;
+}
+
+.ckb-card {
+  border-color: #1e3a5f;
+  background: linear-gradient(180deg, #0d182d 0%, var(--surface) 100%);
+}
+
+.ckb-card-action {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.ckb-card-action > div {
+  min-width: 0;
+}
+
+.chain-contracts-box {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.contract-list {
+  list-style: none;
+  margin: 0.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  font-size: 0.74rem;
+  color: #cbd5e1;
+}
+
+.contract-list li {
+  word-break: break-all;
+}
+
+.code-verifier {
+  max-height: 430px;
+  min-height: 240px;
+}
+
+.text-emerald {
+  color: var(--emerald);
+}
+
+.text-amber {
+  color: var(--amber);
 }
 
 .telemetry-card {
@@ -872,7 +938,8 @@ textarea {
   .studio-grid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .telemetry-strip {
+  .telemetry-strip,
+  .ckb-telemetry-strip {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -881,6 +948,8 @@ textarea {
   .app-shell {
     padding: 0.85rem 0.75rem 2rem;
   }
+  .telemetry-strip,
+  .ckb-telemetry-strip,
   .tool-list,
   .sliders-row,
   .econ-summary-grid,

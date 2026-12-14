@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FiberTap — 60s Live L402 &amp; Nervos Fiber Demo Video</title>
+  <title>FiberTap — 66s Live L402 &amp; Nervos Fiber Demo Video</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Cpath d='M36 10L16 36h14l-2 18 20-26H34l2-18z' fill='%2310b981'/%3E%3C/svg%3E" />
   <style>
     :root { --bg:#070b14; --panel:#0f172a; --border:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#10b981; --blue:#38bdf8; }
     * { box-sizing:border-box; margin:0; padding:0; }
-    body { font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; }
+    body { font-family:Inter,system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--text); line-height:1.6; overflow-x:hidden; }
     .wrap { max-width:980px; margin:0 auto; padding:36px 20px 60px; }
     .top { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; margin-bottom:20px; }
     .btn { display:inline-block; padding:10px 18px; border-radius:8px; text-decoration:none; font-weight:700; font-size:14px; border:1px solid var(--border); color:var(--text); background:var(--panel); }
@@ -19,6 +19,8 @@
     video { width:100%; display:block; max-height:74vh; background:#000; }
     .notes { margin-top:20px; background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:18px; font-size:13.5px; color:#cbd5e1; }
     .notes strong { color:#4ade80; }
+    .notes code { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; background:#1e293b; color:#22d3ee; padding:2px 6px; border-radius:4px; word-break:break-word; }
+    .notes a { color:#38bdf8; }
   </style>
 </head>
 <body>
@@ -26,17 +28,17 @@
     <div class="top">
       <a class="btn primary" href="./index.html">← Launch Interactive App</a>
       <div style="display:flex;gap:10px;flex-wrap:wrap;">
-        <a class="btn" href="./fibertap_demo.mp4" download>Download MP4</a>
+        <a class="btn" href="./fibertap_demo.mp4" download>Download MP4 (66s · 2.29 MB)</a>
         <a class="btn" href="https://github.com/Sealkeeper/fibertap-ckb-l402" target="_blank" rel="noopener">GitHub Repo ↗</a>
       </div>
     </div>
-    <h1>FiberTap — Live HTTP-402 / L402 &amp; Nervos Fiber Demo</h1>
-    <p class="sub">Full walkthrough showing live HTTP 402 invoice generation, SHA-256 preimage verification, anti-replay HTTP 409 rejection, Creator 30s Paywall Builder, and SEA sub-cent Unit Economics.</p>
+    <h1>FiberTap — 66s Live HTTP-402 / L402 &amp; Nervos Fiber Demo</h1>
+    <p class="sub">Full English-voiced HD walkthrough showing live HTTP 402 invoice generation, SHA-256 preimage verification, anti-replay HTTP 409 rejection, Creator 30s Paywall Builder, and SEA sub-cent Unit Economics.</p>
     <div class="player">
       <video controls playsinline preload="metadata" src="./fibertap_demo.mp4"></video>
     </div>
     <div class="notes">
-      <strong>Real vs. Sandbox Transparency:</strong> This recording captures the live Node.js 22 L402 Gateway (`server/src/gateway.mjs`) running real HMAC-SHA256 Macaroons, real SHA-256 `(payment_hash, preimage)` verification, and live micro-tool execution, using the built-in <code>DEMO_SANDBOX_CHANNEL</code> backend mode (ready to switch to <code>LIVE_FNN_RPC</code> against two <code>nervos/fiber:v0.10.1</code> Pudge Testnet containers via <code>docker/docker-compose.yml</code>).
+      <strong>Real vs. Sandbox Transparency:</strong> This 66-second recording captures the live Node.js 22 L402 Gateway (<code>server/src/gateway.mjs</code>) running real HMAC-SHA256 Macaroons, real SHA-256 <code>(payment_hash, preimage)</code> verification, and live micro-tool execution, using the built-in <code>DEMO_SANDBOX_CHANNEL</code> backend mode (ready to switch to <code>LIVE_FNN_RPC</code> against two <code>nervos/fiber:v0.10.1</code> Pudge Testnet containers via <code>docker/docker-compose.yml</code>). Live Pudge Testnet L1 block height and Fiber <code>FundingLock</code> / <code>CommitmentLock</code> contracts are verified directly in the interactive app via <a href="./index.html">Tab 4 (Live CKB Pudge Chain &amp; Fiber Verifier)</a>.
     </div>
   </div>
 </body>
