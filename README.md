@@ -1,88 +1,132 @@
-# FiberTap — Pay-Per-Prompt Micro-Tool & Creator Paywall Studio on Nervos Fiber
+# FiberTap
 
-[![CI](https://github.com/Sealkeeper/fibertap-ckb-l402/actions/workflows/ci.yml/badge.svg)](https://github.com/Sealkeeper/fibertap-ckb-l402/actions/workflows/ci.yml) ![Fiber v0.10.1](https://img.shields.io/badge/Nervos%20Fiber-v0.10.1%20Pudge-10b981) ![Protocol L402](https://img.shields.io/badge/Protocol-HTTP%20402%20%2F%20L402-22d3ee) ![Node 22 Zero Deps](https://img.shields.io/badge/Node.js-22%20Zero%20Deps-38bdf8)
+[![CI](https://github.com/Sealkeeper/fibertap-ckb-l402/actions/workflows/ci.yml/badge.svg)](https://github.com/Sealkeeper/fibertap-ckb-l402/actions/workflows/ci.yml) ![Fiber v0.11.0-rc2](https://img.shields.io/badge/Nervos%20Fiber-v0.11.0--rc2-10b981) ![Protocol L402](https://img.shields.io/badge/Protocol-HTTP%20402%20%2F%20L402-22d3ee) ![Node 22 Zero Deps](https://img.shields.io/badge/Node.js-22%20Zero%20Deps-38bdf8)
 
-| 资源 / 链上证明 | 直达链接与说明 |
+Pay-per-request HTTP-402 / L402 micro-payment gateway and creator paywall builder for **Nervos CKB Fiber Network (`v0.11.0-rc2`)**.
+
+| Artifact | Link |
 | --- | --- |
-| **Live Web Studio (GitHub Pages)** | https://sealkeeper.github.io/fibertap-ckb-l402/ *(含实时 CKB Pudge RPC 查验、4 工具微支付与 30s Paywall 生成器)* |
-| **66s English-Voiced HD Demo** | [Video Player (`demo.html`)](https://sealkeeper.github.io/fibertap-ckb-l402/demo.html) · [Direct MP4 (`2.29 MB`)](https://sealkeeper.github.io/fibertap-ckb-l402/fibertap_demo.mp4) |
-| **Live CKB Pudge Testnet RPC** | `https://testnet.ckb.dev/rpc` (主) / `https://testnet.ckbapp.dev/rpc` (备) · Genesis `0x10639e08...ae3f9606` |
-| **Fiber `v0.10.1` Pudge 实链合约** | [`FundingLock + ckb_auth` (Block #19,249,889)](https://pudge.explorer.nervos.org/transaction/0x12c569a258dd9c5bd99f632bb8314b1263b90921ba31496467580d6b79dd14a7) · [`CommitmentLock` (Block #22,810,047)](https://pudge.explorer.nervos.org/transaction/0x764260c9cdd1f154b3942143a0aae01e4221287f94fca8c6f8945967c115331d) |
-| **实链 Fiber 通道样本 & 源码仓** | [`600 CKB FundingLock Cell` (Block #23,374,932)](https://pudge.explorer.nervos.org/transaction/0x0367c8744f6852cba381ffd89e19d648b55dead86e3ed9e19114c5420ca552ff) · [GitHub Repo](https://github.com/Sealkeeper/fibertap-ckb-l402) |
-
-**核心创新（Nervos CKB + Fiber Network `v0.10.1` + HTTP-402/L402）**：
-- **亚美分零订阅微支付网关**：将 `0.02–0.05 CKB` 按次调用通过标准 `WWW-Authenticate: L402 macaroon="...", invoice="fibt1..."` 与 Fiber HTLC 支付通道毫秒级结算，创作者留存 **`99.95%`**（Stripe `$0.30 + 2.9%` 同金额直接 `100%` 亏损）。
-- **真密码学 + 真链上双层透明**：服务端（Node 22 零依赖）与前端均实现 HMAC-SHA256 Macaroon 验签、`sha256(preimage) === payment_hash` 与 `HTTP 409 replay_detected` 一次性防双花；浏览器实时直连 CKB Pudge RPC 核验 L1 区块高度与 Fiber `FundingLock` 链上 TVL，并可无缝切换至本地双节点 `nervos/fiber:v0.10.1` (`LIVE_FNN_RPC`)。
-- **30 秒创作者变现闭环**：内置 4 个东南亚跨境/创作者实用微工具与 **Creator 30s Paywall Builder**，输入上游 API 与 CKB 定价即时生成可直接部署的 `paywall.mjs` + `fibertap.paywall.json`。
+| Live Web Studio (GitHub Pages) | https://sealkeeper.github.io/fibertap-ckb-l402/ |
+| 66s English Demo Video | [Player (`demo.html`)](https://sealkeeper.github.io/fibertap-ckb-l402/demo.html) · [Direct MP4](https://sealkeeper.github.io/fibertap-ckb-l402/fibertap_demo.mp4) |
+| Live CKB Pudge RPC | `https://testnet.ckb.dev/rpc` (failover: `https://testnet.ckbapp.dev/rpc`) · Genesis `0x10639e08...ae3f9606` |
+| Verified Pudge Fiber Contracts | [`FundingLock + ckb_auth`](https://pudge.explorer.nervos.org/transaction/0x12c569a258dd9c5bd99f632bb8314b1263b90921ba31496467580d6b79dd14a7) · [`CommitmentLock`](https://pudge.explorer.nervos.org/transaction/0x764260c9cdd1f154b3942143a0aae01e4221287f94fca8c6f8945967c115331d) |
 
 ---
 
-## 1. 为什么是 FiberTap？（痛点与商业价值）
+## Product & Business Model (30-Second Summary)
 
-- **用户侧痛点（东南亚与全球长尾用户）**：海量独立开发者与中小商家没有国际信用卡，或不愿为偶尔使用的工具支付 `$20/月` 订阅费。
-- **创作者侧痛点（Stripe 固定成本倒挂）**：传统支付通道（如 Stripe `$0.30 + 2.9%`）对 `$0.005–$0.05` 的单次微交易直接亏损 `100%`；传统 L1 链上转账 Gas 费亦高于工具调用本身价值。
-- **FiberTap 解法**：依托 Nervos Fiber 状态通道，单次 `0.02–0.05 CKB` 调用通道手续费近乎为零、毫秒级确认；服务端通过标准 `HTTP 402 + WWW-Authenticate: L402` 签发 HMAC-SHA256 Macaroon 与 `fibt1...` 发票，客户端支付获得 `preimage` 后带凭证重试即可放行，且内置一次性防重放花费表。
+- **Problem (Why now)**: Per-call AI prompts, CSV utilities, and micro-APIs priced at `$0.005–$0.05` lose 100% to Stripe's `$0.30 + 2.9%` fixed fee and cost more than L1 gas fees. Meanwhile, developers and SMEs across Southeast Asia often lack international credit cards or skip `$20/mo` SaaS subscriptions for tools they run a few times a month.
+- **Target users & buyers**: (1) SEA SMEs and freelancers paying `0.02–0.05 CKB` per run for invoice CSV auditing, cross-border trade-clause review, and webhook tools; (2) indie AI/API makers who want instant pay-per-request billing without merchant underwriting.
+- **Onboarding path**: End users test all 4 micro-tools immediately in the browser or via standard `HTTP 402` clients; creators paste an upstream endpoint and CKB price into the **Creator 30s Paywall Builder** to export runnable `paywall.mjs` + `fibertap.paywall.json`, or run the zero-dependency Node.js 22 gateway against their own Fiber `v0.11.0-rc2` node or self-hosted LSP.
+- **Revenue & unit economics**: The MIT gateway is free to self-host. Revenue comes from:
+  1. **0.5% settlement/routing fee** on optional hosted reverse-proxy paywalls (at `$0.05/call`, creators net `99.5%` vs `0%` on Stripe; 20,000 calls/mo = `$1,000` GMV -> `$5/mo` per active micro-tool);
+  2. **Managed Fiber LSP subscriptions (`$19–$99/mo`)** for teams running Fiber `v0.11.0-rc2` hosted tenant channels who want automated liquidity rebalancing, watchtower/external-signer alerts, and CKB/UDT reconciliation dashboards.
 
-## 2. 系统架构 (L402 + Fiber `v0.10.1`)
+---
 
-```mermaid
-sequenceDiagram
-    autonumber
-    participant User as Web Studio / AI Client
-    participant CKB as CKB Pudge L1 RPC (testnet.ckb.dev/rpc)
-    participant GW as FiberTap L402 Gateway (:8787)
-    participant Merch as fnn-merchant (v0.10.1)
-    participant Cli as fnn-client (v0.10.1)
+## Live vs. Local/Mocked Disclosure
 
-    User->>CKB: JSON-RPC get_tip_header / get_cells_capacity (FundingLock TVL)
-    CKB-->>User: Live Tip Height + Verified Genesis + On-Chain Fiber Cells
-    User->>GW: POST /api/tools/invoice_csv_auditor (无凭证)
-    GW->>Merch: JSON-RPC new_invoice (0.02 CKB / Fibt)
-    Merch-->>GW: invoice_address (fibt1...) + payment_hash
-    GW-->>User: HTTP 402 + WWW-Authenticate: L402 macaroon="...", invoice="fibt1..."
-    User->>Cli: send_payment({ invoice })
-    Cli->>Merch: Fiber Payment Channel HTLC 毫秒级结算
-    Merch-->>Cli: 揭示 32-byte payment_preimage
-    Cli-->>User: 返回 payment_preimage
-    User->>GW: POST /api/tools/invoice_csv_auditor (Authorization: L402 macaroon:preimage)
-    GW->>GW: 校验 HMAC Macaroon + Caveats + sha256(preimage)==payment_hash + 防重放表
-    GW-->>User: HTTP 200 OK + 结构化审计结果与可导出收据
+Every HTTP response exposes `X-FiberTap-Mode` and `X-FiberTap-Runtime-Mode` (`live-fiber-rpc` vs `local-sandbox`), and `GET /health` reports `is_simulated` explicitly.
+
+| Component | Status | What Actually Runs |
+| --- | --- | --- |
+| CKB Pudge L1 telemetry & TX verifier (`docs/app.js`) | **Live On-Chain RPC** | Browser queries `https://testnet.ckb.dev/rpc` (failover `testnet.ckbapp.dev/rpc`) for live tip height, genesis hash, `FundingLock` cell TVL, and real TX receipts. |
+| L402 Macaroons, preimage check & replay lock (`server/src/l402.mjs`) | **Live Cryptography** | Node 22 `node:crypto` HMAC-SHA256 signing, `crypto.timingSafeEqual` verification, `service`/`price_ckb`/`exp` caveats, `sha256(preimage) === payment_hash`, and HTTP `409 replay_detected` one-time spend table. |
+| Fiber JSON-RPC 2.0 client (`server/src/fiber_rpc.mjs`) | **Live RPC Client** | Implements `node_info`, `list_channels`, `new_invoice`, `send_payment`, `get_invoice` for Fiber `v0.11.0-rc2` (and `v0.10.1`), including `pubkey` params, Biscuit `Authorization: Bearer` headers, and Hosted LSP tenant probing. |
+| 4 micro-tools + Paywall Builder (`server/src/tools.mjs`, `docs/app.js`) | **Live Local Engines** | Deterministic CSV duplicate/tax auditor (`0.02 CKB`), SEA trade-clause auditor (`0.02 CKB`), prompt/pricing auditor (`0.03 CKB`), and L402 wrapper generator (`0.05 CKB`). |
+| Channel settlement when `FIBER_RPC_URL` / `FIBER_MERCHANT_RPC` is unset or unreachable | **Local Sandbox (`local-sandbox`)** | Falls back to `DEMO_SANDBOX_CHANNEL` (`is_simulated: true`): generates real SHA-256 `(payment_hash, preimage)` pairs against an in-memory `1,000 CKB` channel balance. No fake on-chain transactions are created. |
+| Static GitHub Pages without local gateway | **Browser Sandbox (`OFFLINE_BROWSER_SANDBOX`)** | Uses browser WebCrypto HMAC-SHA256 + SHA-256 for L402 flow while keeping the CKB Pudge L1 verifier connected to live public RPC. |
+
+---
+
+## Fresh Checkout Quickstart (Node.js >= 22, Zero Dependencies)
+
+Every command below has been run verbatim from a fresh `git clone`.
+
+### 1. Clone and run the 15-test suite
+
+```bash
+git clone https://github.com/Sealkeeper/fibertap-ckb-l402.git
+cd fibertap-ckb-l402/server
+npm test
 ```
 
-## 3. 真实运行 vs 模拟沙盒诚实披露 (Real vs. Simulated)
+### 2. Start the L402 gateway (Terminal 1)
 
-| 模块 | 状态 | 说明 |
-| --- | --- | --- |
-| `docs/app.js` CKB Pudge 遥测与查验器 | **实链 Live RPC (`ckb_testnet`)** | 浏览器直连 `https://testnet.ckb.dev/rpc`（容灾 `testnet.ckbapp.dev/rpc`），实时查询 Pudge 区块高度、Genesis Hash、`FundingLock` 链上 TVL 与任意交易/通道 Cell 回执。 |
-| `server/src/fiber_rpc.mjs` | **真实代码 (`v0.10.1` 对齐)** | 完整实现 `node_info`、`list_channels`、`new_invoice`、`send_payment`、`get_invoice` JSON-RPC 2.0 客户端，统一使用新版 `pubkey`（非旧版 `peer_id`）。 |
-| `server/src/l402.mjs` | **真实密码学与防重放** | 使用 Node 22 原生 `crypto` 实现 HMAC-SHA256 恒定时间签名校验、过期与 `service`/`price_ckb` Caveat 校验、`sha256(preimage) === payment_hash` 校验及防重放花费表。 |
-| `server/src/tools.mjs` | **真实工具引擎** | 4 个可用微工具：`invoice_csv_auditor` (`0.02 CKB`)、`sea_biz_translator` (`0.02 CKB`)、`creator_prompt_guard` (`0.03 CKB`)、`api_paywall_proxy` (`0.05 CKB`)，前端离线模式与后端 1:1 逻辑对齐。 |
-| `docker/docker-compose.yml` | **真实节点编排** | 基于官方 `nervos/fiber:v0.10.1` 镜像的双节点 Pudge 测试网编排，附带公共中继节点信息（`bottle` / `bracer`）。 |
-| 离线/无 `fnn` 回退沙盒 | **诚实标记沙盒** | 当未连接本地 `fnn` 时后端诚实标记 `DEMO_SANDBOX_CHANNEL`，纯静态前端未连本地后端时诚实标记 `OFFLINE_BROWSER_SANDBOX`，均使用真实 WebCrypto/Node HMAC-SHA256 与 SHA-256 `(payment_hash, preimage)` 演示，不伪造链下通道交易。 |
+```bash
+npm start
+```
 
-## 4. 目录结构
+Listens on `http://127.0.0.1:8787` (override with `PORT=18787`). Without `FIBER_RPC_URL` / `FIBER_MERCHANT_RPC`, `/health` reports `"runtime_mode": "local-sandbox"` and `"is_simulated": true`.
 
-- `server/`：零第三方依赖 Node.js 22 HTTP-402 / L402 网关与 13 项自动化单测/集成测试套件（`npm start` / `npm test`）
-- `docker/`：Pudge 测试网双节点（`fnn-client` + `fnn-merchant`）Docker Compose 编排与操作手册
-- `docs/`：GitHub Pages (`/docs`) 自动部署的响应式深色金融级前端 Studio、66 秒英文配音演示视频（`fibertap_demo.mp4` + `demo.html`）
-- `.github/workflows/ci.yml`：GitHub Actions Node.js 22 自动化 CI 测试工作流
-- `PITCH_AND_GTM.md`：面向 CKBoost 评审与 MDI / BRI Venture 的商业计划与 GTM 策略
+### 3. Verify `GET /health` and the HTTP `402 -> Pay -> 200 -> 409` cycle (Terminal 2)
 
-## 5. 快速启动与测试
+```bash
+cd fibertap-ckb-l402/server
+npm run smoke
+```
 
-### 5.1 启动后端 L402 网关（零依赖，Node >= 22）
+Expected output:
+- `[1/5] GET /health -> 200 | mode=DEMO_SANDBOX_CHANNEL runtime_mode=local-sandbox target=v0.11.0-rc2`
+- `[2/5] POST /api/tools/invoice_csv_auditor (no auth) -> 402` with `WWW-Authenticate: L402 macaroon="...", invoice="fibt1..."`
+- `[3/5] POST /api/wallet/pay-invoice -> 200` returning 32-byte `payment_preimage`
+- `[4/5] POST /api/tools/invoice_csv_auditor (L402 auth) -> 200` returning verified CSV audit output & receipt
+- `[5/5] POST /api/tools/invoice_csv_auditor (replay) -> 409 | error=replay_detected`
+
+You can also inspect health directly with `curl http://127.0.0.1:8787/health`, or open `docs/index.html` (or https://sealkeeper.github.io/fibertap-ckb-l402/) to interact with the local gateway from the UI.
+
+---
+
+## Connecting Fiber `v0.11.0-rc2` (Local Node or Self-Hosted LSP)
+
+Nervos does not operate a public shared LSP for [`Fiber v0.11.0-rc2`](https://github.com/nervosnetwork/fiber/releases/tag/v0.11.0-rc2). To switch FiberTap from `local-sandbox` to `live-fiber-rpc`, run your own local `fnn v0.11.0-rc2` node or self-hosted LSP:
+
+### Option A: Official `fnn` binary (`v0.11.0-rc2`)
+
+1. Download the `v0.11.0-rc2` binary for your platform from [nervosnetwork/fiber releases](https://github.com/nervosnetwork/fiber/releases/tag/v0.11.0-rc2).
+2. Copy [`config/fiber-v0.11-rc2.example.yml`](config/fiber-v0.11-rc2.example.yml) to `./config.yml` (verified against upstream `config/testnet/config.yml`; uncomment `- lsp` under `services` if self-hosting multi-tenant LSP runtimes).
+3. Place your funded Pudge testnet private key in `./ckb/key` and start `fnn`:
+   ```bash
+   FIBER_SECRET_KEY_PASSWORD='YOUR_PASSWORD' RUST_LOG='info' ./fnn -c config.yml -d .
+   ```
+4. Start FiberTap pointing at your node or tenant LSP RPC:
+   ```bash
+   cd server
+   FIBER_RPC_URL=http://127.0.0.1:8227 npm start
+   ```
+   For Biscuit-authenticated `v0.11.0-rc2` Hosted LSP endpoints, also set `FIBER_AUTH_TOKEN` (or `FIBER_MERCHANT_AUTH_TOKEN` / `FIBER_CLIENT_AUTH_TOKEN`). Because `v0.11.0-rc2` marks `node_info` as operator-only and requires client-provided payment locks on hosted `new_invoice`, `FiberBackendAdapter` automatically falls back to `list_channels` for tenant-token health checks (`rpc_scope: "hosted-lsp-tenant"`) and generates a 32-byte `payment_preimage` on invoice creation.
+
+### Option B: Dual-node local Docker Compose (`nervos/fiber:0.11.0-rc2`)
+
+See [`docker/README.md`](docker/README.md) and [`docker/docker-compose.yml`](docker/docker-compose.yml) (uses the published Docker Hub tag `nervos/fiber:0.11.0-rc2` without a leading `v`), then start the gateway with both endpoints:
 
 ```bash
 cd server
-npm test
-npm start
-```
-默认监听 `http://127.0.0.1:8787`。若已通过 `docker/` 启动真实 `fnn` 双节点，可传入环境变量切至 `LIVE_FNN_RPC`：
-
-```bash
 FIBER_MERCHANT_RPC=http://127.0.0.1:8229 FIBER_CLIENT_RPC=http://127.0.0.1:8227 npm start
 ```
 
-### 5.2 预览静态前端
+> **v0.11.0-rc2 upgrade warning**: `v0.11.0-rc2` is a testnet/devnet V2-only release candidate (`CHANNEL_V2` required; DB epoch `20261113000001`). Do not use it with mainnet funds or unclosed V1 channels.
 
-直接访问公网部署 [https://sealkeeper.github.io/fibertap-ckb-l402/](https://sealkeeper.github.io/fibertap-ckb-l402/)，或本地用任意静态 HTTP 服务器托管 `docs/`。在 `localhost` 打开时将自动探测 `http://127.0.0.1:8787` 网关实时联动，同时内置实时 Nervos CKB Pudge Testnet JSON-RPC 查验面板。
+---
+
+## Repository Layout
+
+- `server/src/l402.mjs` — HMAC-SHA256 Macaroon issuer/verifier, SHA-256 preimage check, anti-replay spend map
+- `server/src/fiber_rpc.mjs` — Fiber `v0.11.0-rc2` / `v0.10.1` JSON-RPC 2.0 client, Hosted LSP tenant adapter, local sandbox fallback
+- `server/src/gateway.mjs` — Zero-dependency HTTP server (`GET /health`, `GET /api/tools`, `GET /api/channel/status`, `POST /api/wallet/pay-invoice`, `POST /api/tools/:id`)
+- `server/src/tools.mjs` — 4 metered tools + Creator Paywall code generator
+- `server/test/*.test.mjs` — 15 Node.js `node:test` unit & HTTP integration tests (run in CI via `.github/workflows/ci.yml`)
+- `server/scripts/smoke.mjs` — End-to-end HTTP `402 -> Pay -> 200 -> 409` verification script
+- `config/fiber-v0.11-rc2.example.yml` — Upstream-verified Fiber `v0.11.0-rc2` testnet/LSP config template
+- `docker/` — Dual-node `nervos/fiber:0.11.0-rc2` Compose setup and `fnn-cli` walkthrough
+- `docs/` — Static GitHub Pages Studio, live CKB Pudge RPC verifier, and 66s demo video
+- `PITCH_AND_GTM.md` — Extended GTM notes and roadmap
+
+---
+
+## Known Limitations & Next Steps
+
+- **In-memory replay store**: `L402Service.spentHashes` lives in process memory; production deployments should back it with SQLite or Redis so spent payment hashes survive restarts.
+- **No blind SSRF proxy**: `api_paywall_proxy` generates runnable middleware and echoes test payloads locally instead of making unvalidated outbound HTTP calls from the demo server.
+- **Single-node wallet guard**: When `FIBER_RPC_URL` / `FIBER_MERCHANT_RPC` is set without `FIBER_CLIENT_RPC`, `/api/wallet/pay-invoice` intentionally refuses to fake payment and instructs callers to settle the `fibt1...` invoice from an external Fiber wallet/node.
+- **Next milestones**: (1) Integrate `fiber-lsp-sdk` external signing for non-custodial browser/mobile wallets on `v0.11.0+`; (2) support UDT/RUSD stablecoin-denominated invoices alongside CKB; (3) ship an MCP (`Model Context Protocol`) client adapter so AI agents can pay `HTTP 402` tool challenges autonomously.

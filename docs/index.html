@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>FiberTap — Pay-Per-Prompt Micro-Tool &amp; Creator Paywall Studio on Nervos Fiber</title>
-  <meta name="description" content="Zero-subscription HTTP-402 / L402 micro-payment gateway and creator paywall studio powered by Nervos CKB Fiber Network (v0.10.1)." />
+  <meta name="description" content="Zero-subscription HTTP-402 / L402 micro-payment gateway and creator paywall studio powered by Nervos CKB Fiber Network (v0.11.0-rc2)." />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b1120'/%3E%3Cpath d='M36 10L16 36h14l-2 18 20-26H34l2-18z' fill='%2310b981'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
@@ -21,7 +21,7 @@
         <div class="brand-text">
           <div class="brand-title-row">
             <h1>FiberTap</h1>
-            <span class="badge badge-protocol">L402 · Fiber v0.10.1</span>
+            <span class="badge badge-protocol">L402 · Fiber v0.11.0-rc2</span>
             <span id="ckb-live-badge" class="badge badge-chain">Pudge L1: 连接中...</span>
           </div>
           <p class="brand-subtitle">Pay-Per-Prompt Micro-Tool &amp; Creator Paywall Studio on Nervos CKB</p>
@@ -350,7 +350,7 @@
                   <tr>
                     <td><strong>Nervos Fiber JSON-RPC 2.0</strong></td>
                     <td><span class="pill-real">REAL CODE</span></td>
-                    <td><code>server/src/fiber_rpc.mjs</code> 严格遵循 <code>nervos/fiber:v0.10.1</code>（统一使用 <code>pubkey</code>、shannons hex、<code>new_invoice</code> / <code>send_payment</code> / <code>get_invoice</code> / <code>list_channels</code>）。</td>
+                    <td><code>server/src/fiber_rpc.mjs</code> 严格遵循 <code>nervos/fiber:0.11.0-rc2</code>（兼容 <code>v0.10.1</code>，统一使用 <code>pubkey</code>、shannons hex、Biscuit Bearer 认证与 <code>new_invoice</code> / <code>send_payment</code> / <code>get_invoice</code> / <code>list_channels</code>）。</td>
                   </tr>
                   <tr>
                     <td><strong>L402 Macaroon + 防重放</strong></td>
@@ -403,7 +403,7 @@
               </div>
 
               <div class="preset-bar">
-                <span class="preset-label">官方 Fiber v0.10.1 合约实链凭证：</span>
+                <span class="preset-label">官方 Fiber Pudge 合约实链凭证：</span>
                 <button
                   type="button"
                   class="btn btn-ghost ckb-preset-btn"
@@ -441,7 +441,7 @@
             </div>
 
             <div class="chain-contracts-box">
-              <div class="code-label">已对齐 <code>nervos/fiber:v0.10.1</code> Pudge Testnet 核心脚本参数</div>
+              <div class="code-label">已对齐 <code>nervos/fiber:0.11.0-rc2</code> Pudge Testnet 核心脚本参数</div>
               <ul class="contract-list mono">
                 <li><strong>Chain Hash:</strong> <code>0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606</code></li>
                 <li><strong>FundingLock code_hash:</strong> <code>0x6c67887fe201ee0c7853f1682c0b77c0e6214044c156c7558269390a8afa6d7c</code></li>
@@ -463,7 +463,7 @@
     </main>
 
     <footer class="footer">
-      <span>FiberTap · Nervos CKB Fiber Network Hackathon (v0.10.1 Pudge Testnet Verified)</span>
+      <span>FiberTap · Nervos CKB Fiber Network Hackathon (v0.11.0-rc2 Pudge Testnet Verified)</span>
       <span class="mono">Zero External Runtime Deps · L402 HTTP-402 Protocol · Live Pudge RPC</span>
     </footer>
   </div>

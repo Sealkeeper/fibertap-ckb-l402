@@ -16,4 +16,7 @@ jobs:
           node-version: 22
       - name: Run FiberTap L402 & RPC unit/integration tests
         working-directory: server
-        run: npm test
+        run: |
+          node --check ../docs/app.js
+          node --check scripts/smoke.mjs
+          npm test

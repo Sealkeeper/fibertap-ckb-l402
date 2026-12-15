@@ -8,7 +8,7 @@ function setCorsHeaders(res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
-  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, X-FiberTap-Mode');
+  res.setHeader('Access-Control-Expose-Headers', 'WWW-Authenticate, X-FiberTap-Mode, X-FiberTap-Runtime-Mode');
 }
 
 function sendJson(res, statusCode, data, extraHeaders = {}) {
@@ -56,10 +56,13 @@ function readJsonBody(req, maxBytes = 1024 * 256) {
 
 export function createFiberTapGateway(options = {}) {
   const fiber = options.fiberAdapter || new FiberBackendAdapter({
-    merchantRpcUrl: options.merchantRpcUrl ?? process.env.FIBER_MERCHANT_RPC ?? '',
+    merchantRpcUrl: options.merchantRpcUrl ?? options.rpcUrl ?? process.env.FIBER_MERCHANT_RPC ?? process.env.FIBER_RPC_URL ?? '',
     clientRpcUrl: options.clientRpcUrl ?? process.env.FIBER_CLIENT_RPC ?? '',
+    merchantAuthToken: options.merchantAuthToken ?? options.authToken ?? process.env.FIBER_MERCHANT_AUTH_TOKEN ?? process.env.FIBER_AUTH_TOKEN ?? '',
+    clientAuthToken: options.clientAuthToken ?? options.authToken ?? process.env.FIBER_CLIENT_AUTH_TOKEN ?? process.env.FIBER_AUTH_TOKEN ?? '',
     currency: options.currency ?? process.env.FIBER_CURRENCY ?? 'Fibt',
     initialChannelCkb: options.initialChannelCkb ?? process.env.FIBER_CHANNEL_INITIAL_CKB ?? 1000,
+    fetchImpl: options.fetchImpl,
   });
 
   const l402 = options.l402Service || new L402Service({
@@ -85,11 +88,17 @@ export function createFiberTapGateway(options = {}) {
           service: 'fibertap-l402-gateway',
           fiber_target_version: status.fiber_target_version,
           mode: status.mode,
+          runtime_mode: status.runtime_mode,
+          rpc_scope: status.rpc_scope,
           is_simulated: status.is_simulated,
           reason: status.reason || null,
+          configured_endpoints: status.configured_endpoints,
           tools_count: Object.keys(MICRO_TOOLS).length,
           spent_invoices_count: l402.getSpentCount(),
-        }, { 'X-FiberTap-Mode': status.mode });
+        }, {
+          'X-FiberTap-Mode': status.mode,
+          'X-FiberTap-Runtime-Mode': status.runtime_mode,
+        });
       }
 
       if (req.method === 'GET' && pathname === '/api/tools') {
@@ -97,9 +106,14 @@ export function createFiberTapGateway(options = {}) {
         return sendJson(res, 200, {
           ok: true,
           mode: probe.mode,
+          runtime_mode: probe.runtime_mode,
+          rpc_scope: probe.rpc_scope,
           is_simulated: probe.is_simulated,
           tools: listToolCatalog(),
-        }, { 'X-FiberTap-Mode': probe.mode });
+        }, {
+          'X-FiberTap-Mode': probe.mode,
+          'X-FiberTap-Runtime-Mode': probe.runtime_mode,
+        });
       }
 
       if (req.method === 'GET' && pathname === '/api/channel/status') {
@@ -108,7 +122,10 @@ export function createFiberTapGateway(options = {}) {
           ok: true,
           ...status,
           spent_invoices_count: l402.getSpentCount(),
-        }, { 'X-FiberTap-Mode': status.mode });
+        }, {
+          'X-FiberTap-Mode': status.mode,
+          'X-FiberTap-Runtime-Mode': status.runtime_mode,
+        });
       }
 
       if (req.method === 'POST' && pathname === '/api/wallet/pay-invoice') {
@@ -239,7 +256,7 @@ if (isMain) {
   server.listen(port, host, async () => {
     const status = await fiber.getStatus();
     console.log(`[FiberTap] L402 Gateway listening on http://${host}:${port}`);
-    console.log(`[FiberTap] Mode: ${status.mode} (target Fiber ${status.fiber_target_version})`);
+    console.log(`[FiberTap] Mode: ${status.mode} (${status.runtime_mode}, scope=${status.rpc_scope}, target Fiber ${status.fiber_target_version})`);
     if (status.reason) {
       console.log(`[FiberTap] Notice: ${status.reason}`);
     }

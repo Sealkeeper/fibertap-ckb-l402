@@ -21,9 +21,14 @@ test('Gateway end-to-end L402 flow across all 4 micro-tools and anti-replay reje
   try {
     const healthRes = await fetch(`${ctx.baseUrl}/health`);
     assert.equal(healthRes.status, 200);
+    assert.equal(healthRes.headers.get('x-fibertap-runtime-mode'), 'local-sandbox');
     const health = await healthRes.json();
     assert.equal(health.ok, true);
     assert.equal(health.mode, 'DEMO_SANDBOX_CHANNEL');
+    assert.equal(health.runtime_mode, 'local-sandbox');
+    assert.equal(health.rpc_scope, 'sandbox');
+    assert.equal(health.is_simulated, true);
+    assert.equal(health.fiber_target_version, 'v0.11.0-rc2');
     assert.equal(health.tools_count, 4);
 
     const catalogRes = await fetch(`${ctx.baseUrl}/api/tools`);
@@ -124,6 +129,48 @@ test('Gateway end-to-end L402 flow across all 4 micro-tools and anti-replay reje
     assert.equal(channelJson.channels[0].settled_payments, 4);
     assert.equal(channelJson.channels[0].remote_balance_ckb, 0.12);
     assert.equal(channelJson.channels[0].local_balance_ckb, 499.88);
+  } finally {
+    await ctx.close();
+  }
+});
+
+test('Gateway enforces failure boundaries (401 bad L402, 404 unknown tool, 400 malformed JSON & missing invoice)', async () => {
+  const ctx = await startTestServer();
+  try {
+    const unknownRes = await fetch(`${ctx.baseUrl}/api/tools/nonexistent_tool`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(unknownRes.status, 404);
+    assert.equal((await unknownRes.json()).error, 'tool_not_found');
+
+    const badAuthRes = await fetch(`${ctx.baseUrl}/api/tools/invoice_csv_auditor`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'L402 tampered.signature:0x0000000000000000000000000000000000000000000000000000000000000000',
+      },
+      body: '{}',
+    });
+    assert.equal(badAuthRes.status, 401);
+    assert.equal((await badAuthRes.json()).error, 'invalid_macaroon_signature');
+
+    const missingInvRes = await fetch(`${ctx.baseUrl}/api/wallet/pay-invoice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    });
+    assert.equal(missingInvRes.status, 400);
+    assert.equal((await missingInvRes.json()).error, 'missing_invoice');
+
+    const badJsonRes = await fetch(`${ctx.baseUrl}/api/wallet/pay-invoice`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{not-valid-json',
+    });
+    assert.equal(badJsonRes.status, 400);
+    assert.equal((await badJsonRes.json()).error, 'bad_request');
   } finally {
     await ctx.close();
   }

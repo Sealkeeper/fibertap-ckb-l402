@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 
 export const SHANNONS_PER_CKB = 100_000_000n;
-export const DEFAULT_FIBER_VERSION = 'v0.10.1';
+export const DEFAULT_FIBER_VERSION = 'v0.11.0-rc2';
 export const DEFAULT_CURRENCY = 'Fibt';
 
 /**
@@ -49,12 +49,14 @@ export function computeSha256Hex(hexInput) {
 }
 
 /**
- * 严格对齐 nervos/fiber:v0.10.1 JSON-RPC 2.0 规范的客户端。
- * 注意：v0.8.0+ 与 v0.10.1 中节点标识参数已统一为 `pubkey`（弃用旧版 `peer_id`）。
+ * JSON-RPC 2.0 client aligned with nervosnetwork/fiber v0.11.0-rc2 (and v0.10.1).
+ * - Uses `pubkey` (legacy `peer_id` removed in v0.8+).
+ * - Supports optional Biscuit Bearer authentication for v0.11.0-rc2 Hosted LSP endpoints.
  */
 export class FiberRpcClient {
   constructor(rpcUrl, options = {}) {
     this.rpcUrl = rpcUrl ? String(rpcUrl).replace(/\/$/, '') : '';
+    this.authToken = options.authToken ? String(options.authToken).trim() : '';
     this.timeoutMs = options.timeoutMs ?? 5000;
     this.fetchImpl = options.fetchImpl ?? globalThis.fetch;
     this.role = options.role ?? 'node';
@@ -71,9 +73,13 @@ export class FiberRpcClient {
     const timer = setTimeout(() => controller.abort(), this.timeoutMs);
 
     try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (this.authToken) {
+        headers.Authorization = `Bearer ${this.authToken}`;
+      }
       const response = await this.fetchImpl(this.rpcUrl, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           jsonrpc: '2.0',
           id,
@@ -89,7 +95,9 @@ export class FiberRpcClient {
       const payload = await response.json();
       if (payload.error) {
         const msg = payload.error.message || JSON.stringify(payload.error);
-        throw new Error(`Fiber RPC ${method} error (${payload.error.code}): ${msg}`);
+        const err = new Error(`Fiber RPC ${method} error (${payload.error.code}): ${msg}`);
+        err.rpcCode = payload.error.code;
+        throw err;
       }
       return payload.result;
     } finally {
@@ -116,8 +124,12 @@ export class FiberRpcClient {
     expirySeconds = 300,
     currency = this.currency,
     paymentPreimage,
+    paymentHash,
     hashAlgorithm = 'sha256',
   }) {
+    if (paymentPreimage && paymentHash) {
+      throw new Error('newInvoice accepts either paymentPreimage or paymentHash, not both');
+    }
     const amount = amountShannonsHex || ckbToShannonsHex(amountCkb);
     const param = {
       amount,
@@ -128,6 +140,8 @@ export class FiberRpcClient {
     };
     if (paymentPreimage) {
       param.payment_preimage = normalizeHex32(paymentPreimage);
+    } else if (paymentHash) {
+      param.payment_hash = normalizeHex32(paymentHash);
     }
     return this.call('new_invoice', [param]);
   }
@@ -324,55 +338,114 @@ export class DemoSandboxChannelEngine {
 }
 
 /**
- * 统一调度层：优先使用真实本地 fnn JSON-RPC（FIBER_MERCHANT_RPC / FIBER_CLIENT_RPC），
- * 若未配置或不可达，则自动降级并诚实标记为 DEMO_SANDBOX_CHANNEL。
+ * Unified backend adapter:
+ * - Connects to a live Fiber JSON-RPC endpoint (FIBER_MERCHANT_RPC or FIBER_RPC_URL, plus optional FIBER_CLIENT_RPC).
+ * - Supports both standalone fnn nodes (local-node) and v0.11.0-rc2 Hosted LSP tenant tokens (hosted-lsp-tenant).
+ * - Falls back transparently to DEMO_SANDBOX_CHANNEL (runtime_mode: "local-sandbox") when unconfigured or unreachable.
  */
 export class FiberBackendAdapter {
   constructor(options = {}) {
-    this.merchantRpcUrl = options.merchantRpcUrl || '';
+    this.merchantRpcUrl = options.merchantRpcUrl || options.rpcUrl || '';
     this.clientRpcUrl = options.clientRpcUrl || '';
+    this.merchantAuthToken = options.merchantAuthToken || options.authToken || '';
+    this.clientAuthToken = options.clientAuthToken || options.authToken || '';
     this.currency = options.currency || DEFAULT_CURRENCY;
     this.merchantClient = this.merchantRpcUrl
-      ? new FiberRpcClient(this.merchantRpcUrl, { role: 'merchant', currency: this.currency, fetchImpl: options.fetchImpl })
+      ? new FiberRpcClient(this.merchantRpcUrl, {
+        role: 'merchant',
+        currency: this.currency,
+        authToken: this.merchantAuthToken,
+        fetchImpl: options.fetchImpl,
+      })
       : null;
     this.clientClient = this.clientRpcUrl
-      ? new FiberRpcClient(this.clientRpcUrl, { role: 'client', currency: this.currency, fetchImpl: options.fetchImpl })
+      ? new FiberRpcClient(this.clientRpcUrl, {
+        role: 'client',
+        currency: this.currency,
+        authToken: this.clientAuthToken,
+        fetchImpl: options.fetchImpl,
+      })
       : null;
     this.sandbox = new DemoSandboxChannelEngine({
       initialChannelCkb: options.initialChannelCkb ?? 1000,
       currency: this.currency,
     });
     this.mode = 'DEMO_SANDBOX_CHANNEL';
+    this.runtimeMode = 'local-sandbox';
+    this.rpcScope = 'sandbox';
     this.fallbackReason = this.merchantRpcUrl
       ? 'Not probed yet'
-      : 'FIBER_MERCHANT_RPC / FIBER_CLIENT_RPC not configured; running deterministic SHA-256 sandbox channel';
+      : 'FIBER_RPC_URL / FIBER_MERCHANT_RPC not configured; running local deterministic SHA-256 sandbox';
+  }
+
+  getConfiguredEndpointsSummary() {
+    return {
+      merchant_rpc_configured: Boolean(this.merchantRpcUrl),
+      client_rpc_configured: Boolean(this.clientRpcUrl),
+      auth_token_configured: Boolean(this.merchantAuthToken || this.clientAuthToken),
+    };
+  }
+
+  async _probeClient(client) {
+    try {
+      const info = await client.nodeInfo();
+      return { scope: 'local-node', info };
+    } catch (err) {
+      // In Fiber v0.11.0-rc2 Hosted LSP, `node_info` is operator-only (-32999 / Unauthorized),
+      // while `list_channels` is in TENANT_SCOPED_METHODS.
+      const isAuthScopeError = err.rpcCode === -32999 || /unauthorized/i.test(String(err.message));
+      if (!isAuthScopeError) {
+        throw err;
+      }
+      await client.listChannels();
+      return {
+        scope: 'hosted-lsp-tenant',
+        info: {
+          version: `${DEFAULT_FIBER_VERSION} (hosted-lsp-tenant)`,
+          node_name: `fiber-lsp-${client.role}`,
+          rpc_scope: 'hosted-lsp-tenant',
+        },
+      };
+    }
   }
 
   async detectMode() {
     if (!this.merchantClient) {
       this.mode = 'DEMO_SANDBOX_CHANNEL';
+      this.runtimeMode = 'local-sandbox';
+      this.rpcScope = 'sandbox';
       return {
         mode: this.mode,
+        runtime_mode: this.runtimeMode,
+        rpc_scope: this.rpcScope,
         is_simulated: true,
         reason: this.fallbackReason,
       };
     }
     try {
-      const merchantInfo = await this.merchantClient.nodeInfo();
-      const clientInfo = this.clientClient ? await this.clientClient.nodeInfo() : null;
+      const merchantProbe = await this._probeClient(this.merchantClient);
+      const clientProbe = this.clientClient ? await this._probeClient(this.clientClient) : null;
       this.mode = 'LIVE_FNN_RPC';
+      this.runtimeMode = 'live-fiber-rpc';
+      this.rpcScope = merchantProbe.scope;
       this.fallbackReason = '';
       return {
         mode: this.mode,
+        runtime_mode: this.runtimeMode,
+        rpc_scope: this.rpcScope,
         is_simulated: false,
-        merchant_info: merchantInfo,
-        client_info: clientInfo,
+        merchant_info: merchantProbe.info,
+        client_info: clientProbe ? clientProbe.info : null,
       };
     } catch (err) {
       this.mode = 'DEMO_SANDBOX_CHANNEL';
-      this.fallbackReason = `Local fnn RPC unreachable (${err.message}); using deterministic SHA-256 sandbox channel`;
+      this.runtimeMode = 'local-sandbox';
+      this.rpcScope = 'sandbox';
+      this.fallbackReason = `Configured Fiber RPC unreachable (${err.message}); falling back to local deterministic SHA-256 sandbox`;
       return {
         mode: this.mode,
+        runtime_mode: this.runtimeMode,
+        rpc_scope: this.rpcScope,
         is_simulated: true,
         reason: this.fallbackReason,
       };
@@ -385,8 +458,11 @@ export class FiberBackendAdapter {
       const channels = await (this.clientClient || this.merchantClient).listChannels();
       return {
         mode: 'LIVE_FNN_RPC',
+        runtime_mode: 'live-fiber-rpc',
+        rpc_scope: probe.rpc_scope,
         is_simulated: false,
         fiber_target_version: DEFAULT_FIBER_VERSION,
+        configured_endpoints: this.getConfiguredEndpointsSummary(),
         merchant_node: probe.merchant_info,
         client_node: probe.client_info,
         channels: (channels.channels || []).map((ch) => ({
@@ -400,32 +476,44 @@ export class FiberBackendAdapter {
     const sandboxChannels = this.sandbox.listChannels();
     return {
       mode: 'DEMO_SANDBOX_CHANNEL',
+      runtime_mode: 'local-sandbox',
+      rpc_scope: 'sandbox',
       is_simulated: true,
       reason: probe.reason,
       fiber_target_version: DEFAULT_FIBER_VERSION,
+      configured_endpoints: this.getConfiguredEndpointsSummary(),
       merchant_node: this.sandbox.nodeInfo('merchant'),
       client_node: this.sandbox.nodeInfo('client'),
       channels: sandboxChannels.channels,
     };
   }
 
-  async createInvoice({ amountCkb, description, expirySeconds = 300 }) {
+  async createInvoice({ amountCkb, description, expirySeconds = 300, paymentPreimage, paymentHash }) {
     const probe = await this.detectMode();
     if (probe.mode === 'LIVE_FNN_RPC' && this.merchantClient) {
+      // Fiber v0.11.0-rc2 Hosted LSP tenants must supply payment_preimage or payment_hash.
+      const resolvedPreimage = paymentPreimage
+        || (!paymentHash && probe.rpc_scope === 'hosted-lsp-tenant'
+          ? `0x${crypto.randomBytes(32).toString('hex')}`
+          : undefined);
       const res = await this.merchantClient.newInvoice({
         amountCkb,
         description,
         expirySeconds,
         currency: this.currency,
+        paymentPreimage: resolvedPreimage,
+        paymentHash,
       });
-      const paymentHash = res.invoice?.data?.payment_hash || res.payment_hash;
+      const resolvedHash = res.invoice?.data?.payment_hash || res.payment_hash;
       return {
         invoice_address: res.invoice_address,
-        payment_hash: normalizeHex32(paymentHash),
+        payment_hash: normalizeHex32(resolvedHash),
         amount_ckb: Number(amountCkb),
         amount_shannons: ckbToShannons(amountCkb).toString(),
         expires_at: new Date(Date.now() + expirySeconds * 1000).toISOString(),
         mode: 'LIVE_FNN_RPC',
+        runtime_mode: 'live-fiber-rpc',
+        rpc_scope: probe.rpc_scope,
         is_simulated: false,
         raw: res,
       };
@@ -436,7 +524,12 @@ export class FiberBackendAdapter {
 
   async payInvoice({ invoice }) {
     const probe = await this.detectMode();
-    if (probe.mode === 'LIVE_FNN_RPC' && this.clientClient) {
+    if (probe.mode === 'LIVE_FNN_RPC') {
+      if (!this.clientClient) {
+        throw new Error(
+          'LIVE_FNN_RPC is active without FIBER_CLIENT_RPC. Pay this invoice from your external Fiber v0.11.0-rc2 wallet/node and retry with Authorization: L402 <macaroon>:<preimage>.',
+        );
+      }
       const start = Date.now();
       const res = await this.clientClient.sendPayment({ invoice });
       const preimage = res.payment_preimage || res.preimage || null;
@@ -447,6 +540,8 @@ export class FiberBackendAdapter {
         fee: res.fee ?? '0x0',
         latency_ms: Date.now() - start,
         mode: 'LIVE_FNN_RPC',
+        runtime_mode: 'live-fiber-rpc',
+        rpc_scope: probe.rpc_scope,
         is_simulated: false,
         raw: res,
       };
@@ -462,6 +557,8 @@ export class FiberBackendAdapter {
       return {
         ...res,
         mode: 'LIVE_FNN_RPC',
+        runtime_mode: 'live-fiber-rpc',
+        rpc_scope: probe.rpc_scope,
         is_simulated: false,
       };
     }

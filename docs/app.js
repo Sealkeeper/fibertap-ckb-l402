@@ -254,11 +254,11 @@
     els.modePill.classList.remove('mode-live', 'mode-sandbox', 'mode-offline');
     if (state.mode === 'LIVE_FNN_RPC') {
       els.modePill.classList.add('mode-live');
-      els.modePillText.textContent = 'LIVE fnn v0.10.1 RPC';
+      els.modePillText.textContent = 'LIVE fnn v0.11.0-rc2 RPC';
       els.honestyText.innerHTML =
         '<strong>已连接真实本地 Fiber 节点 (LIVE_FNN_RPC)</strong>：当前通过 <code>' +
         escapeHtml(state.gatewayUrl) +
-        '</code> 调用真实 <code>nervos/fiber:v0.10.1</code> 节点执行 <code>new_invoice</code> 与 <code>send_payment</code> 通道结算；同时浏览器直连 CKB Pudge 测试网实时核验 L1 状态。';
+        '</code> 调用真实 <code>nervos/fiber:0.11.0-rc2</code> 节点执行 <code>new_invoice</code> 与 <code>send_payment</code> 通道结算；同时浏览器直连 CKB Pudge 测试网实时核验 L1 状态。';
     } else if (state.connectedToGateway) {
       els.modePill.classList.add('mode-sandbox');
       els.modePillText.textContent = 'DEMO_SANDBOX_CHANNEL';
@@ -1112,7 +1112,7 @@
     const configObj = {
       name: toolName,
       protocol: 'L402',
-      fiber_version: 'v0.10.1',
+      fiber_version: 'v0.11.0-rc2',
       currency,
       caveats: { service: slug, price_ckb: priceCkb, ttl_seconds: ttl },
       amount_shannons: shannons.toString(),
@@ -1130,7 +1130,8 @@
       `import { L402Service } from './l402.mjs';`,
       ``,
       `const fiber = new FiberBackendAdapter({`,
-      `  merchantRpcUrl: process.env.FIBER_MERCHANT_RPC,`,
+      `  merchantRpcUrl: process.env.FIBER_MERCHANT_RPC || process.env.FIBER_RPC_URL,`,
+      `  authToken: process.env.FIBER_AUTH_TOKEN,`,
       `  currency: ${safeCurrency},`,
       `});`,
       `const l402 = new L402Service({ rootSecret: process.env.L402_ROOT_SECRET });`,

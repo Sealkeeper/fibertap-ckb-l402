@@ -7,7 +7,7 @@
 ## 1. Project Summary & Team
 
 - **Project Name**: `FiberTap — Pay-Per-Prompt Micro-Tool & Creator Paywall Studio on Nervos Fiber`
-- **One-Liner**: 基于 Nervos Fiber Network (`v0.10.1`) 与 HTTP-402/L402 的零订阅按次付费微工具工作室与独立创作者 30 秒 Paywall 生成器，实现 `0.02–0.05 CKB` 亚美分即时结算。
+- **One-Liner**: 基于 Nervos Fiber Network (`v0.11.0-rc2`) 与 HTTP-402/L402 的零订阅按次付费微工具工作室与独立创作者 30 秒 Paywall 生成器，实现 `0.02–0.05 CKB` 亚美分即时结算。
 - **Category**: Metered Services & Pay-as-you-go Consumer/Creator Application
 - **Team**: FiberTap Builders（独立全栈团队，聚焦 SEA 开发者工具与闪电微支付基础设施）
 
@@ -29,16 +29,16 @@
 
 ### 2.3 User Acquisition & GTM Strategy
 - **Phase 1（黑客松及首月）**：联合 Nervos / SEA 开发者社区发布开源 `L402 Paywall Wrapper` 模板与 4 个开箱即用跨境微工具，吸引首批 50 位独立 AI 工具作者将按月订阅转为按次 Pay-Per-Prompt。
-- **Phase 2（Q1 2027 — 生态通道网络）**：对接官方 Hosted LSP（`v0.11.0+`）与浏览器轻量钱包，提供托管型 `fibertap.sh` URL 反向代理，创作者填一个上游 API 地址即可直接生成带计费的公网链接。
-- **Phase 3（Q2 2027 — 商业化飞轮）**：对基础开源网关永久免费；对高并发企业商户提供通道自动再平衡（Rebalancing）、团队对账面板与法币/稳定币（RGB++ / USDI）通道清算增值服务（仅收取 `0.5%` 可选聚合路由服务费，远低于传统 2.9%+$0.30）。
+- **Phase 2（Q1 2027 — 生态通道网络）**：对接自托管与合作方 Fiber `v0.11.0-rc2+` Hosted LSP 与 `fiber-lsp-sdk` 外部签名钱包，提供托管型 `fibertap.sh` URL 反向代理，创作者填一个上游 API 地址即可直接生成带计费的公网链接。
+- **Phase 3（Q2 2027 — 商业化飞轮）**：对基础开源网关永久免费；商业收入来自两层：（1）托管反向代理 `0.5%` 结算路由服务费（创作者仍留存 `99.5%`，远高于 Stripe `$0.30 + 2.9%`）；（2）`$19–$99/月` 托管 Fiber LSP 订阅（多租户通道运营、自动再平衡、Watchtower 告警与 CKB/UDT 对账面板）。
 
 ---
 
 ## 3. Technical Breakdown（技术架构拆解）
 
 1. **真实 Fiber JSON-RPC 2.0 适配层 (`server/src/fiber_rpc.mjs`)**：
-   - 严格对齐 `nervos/fiber:v0.10.1`：所有节点与通道接口统一使用 `pubkey`（已淘汰旧版 `peer_id`），金额以 16 进制 Shannons（`1 CKB = 100,000,000 shannons`）传递，支持 `Fibt` Pudge 测试网发票。
-   - 双模式诚实探测：优先探活本地 `fnn-merchant` / `fnn-client`；不可达时自动切换至 `DEMO_SANDBOX_CHANNEL` 并显式标明 `is_simulated: true`。
+   - 严格对齐 `nervos/fiber:0.11.0-rc2`（兼容 `v0.10.1`）：所有节点与通道接口统一使用 `pubkey`（已淘汰旧版 `peer_id`），金额以 16 进制 Shannons（`1 CKB = 100,000,000 shannons`）传递，支持 Biscuit Bearer 认证、Hosted LSP 租户作用域探测（`list_channels`）与 `Fibt` Pudge 测试网发票。
+   - 双模式诚实探测：优先探活本地 `fnn` / 自托管 LSP RPC（`FIBER_RPC_URL` 或 `FIBER_MERCHANT_RPC` / `FIBER_CLIENT_RPC`）；不可达时自动降级至 `DEMO_SANDBOX_CHANNEL`（`runtime_mode: "local-sandbox"`）并显式标明 `is_simulated: true`。
 2. **标准 HTTP-402 / L402 协议引擎 (`server/src/l402.mjs`)**：
    - 签发包含 `service`、`price_ckb`、`exp` 的 HMAC-SHA256 Macaroon；
    - 返回标准 `WWW-Authenticate: L402 macaroon="...", invoice="fibt1..."`；
@@ -56,7 +56,7 @@
 ## 4. Hosted Product Interface & Video Demonstration Script (3 分钟录屏脚本建议)
 
 1. **00:00–00:40（痛点与界面概览）**：展示公网部署的 FiberTap Studio 与 Tab 3 的 `$0.05` Stripe（亏 100%）vs Nervos Fiber（留存 99.9%+）对比图表。
-2. **00:40–01:45（本地 Pudge 双节点 `fnn v0.10.1` 实测联动）**：终端执行 `docker compose up -d` 展示 `fnn-client` 与 `fnn-merchant` 的真实 `1,000 CKB` 通道，随后启动 `server/` 连接节点，页面状态灯变为绿色 `LIVE fnn v0.10.1 RPC`。
+2. **00:40–01:45（本地 Pudge 双节点 `fnn v0.11.0-rc2` 实测联动）**：终端执行 `docker compose up -d` 展示 `fnn-client` 与 `fnn-merchant` 的真实 `1,000 CKB` V2 通道，随后启动 `server/` 连接节点，页面状态灯变为绿色 `LIVE fnn v0.11.0-rc2 RPC`。
 3. **01:45–02:35（L402 全链路调用与防重放）**：在 Tab 1 选中 `invoice_csv_auditor` 点击分步调试 → 展示 `HTTP 402` + `fibt1` 发票 → 支付并揭示 `preimage` → 放行 CSV 审计结果与通道余额实时变化 → 点击「测试防重放双花拦截」展示 `HTTP 409 replay_detected`。
 4. **02:35–03:00（创作者 30 秒变现）**：切至 Tab 2 输入独立 API 名称与 `0.03 CKB` 定价，一键复制生成好的 `paywall.mjs` 中间件代码并收尾。
 

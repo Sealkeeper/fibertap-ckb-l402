@@ -1,12 +1,13 @@
 {
   "name": "fibertap-l402-gateway",
   "version": "0.1.0",
-  "description": "Zero-dependency HTTP-402 / L402 micro-payment gateway and Nervos Fiber v0.10.1 RPC client for FiberTap",
+  "description": "Zero-dependency HTTP-402 / L402 micro-payment gateway and Nervos Fiber v0.11.0-rc2 RPC client for FiberTap",
   "type": "module",
   "main": "src/gateway.mjs",
   "scripts": {
     "start": "node src/gateway.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "smoke": "node scripts/smoke.mjs"
   },
   "engines": {
     "node": ">=22.0.0"

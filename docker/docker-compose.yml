@@ -1,6 +1,6 @@
 services:
   fnn-client:
-    image: nervos/fiber:v0.10.1
+    image: ${FIBER_IMAGE:-nervos/fiber:0.11.0-rc2}
     container_name: fibertap-fnn-client
     restart: unless-stopped
     environment:
@@ -15,7 +15,7 @@ services:
       - fibertap-net
 
   fnn-merchant:
-    image: nervos/fiber:v0.10.1
+    image: ${FIBER_IMAGE:-nervos/fiber:0.11.0-rc2}
     container_name: fibertap-fnn-merchant
     restart: unless-stopped
     environment:
